@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs';
+import { Store } from '../lib/store.js';
+import { DEFAULT_RULES, findRule, normalize, processIncoming } from '../lib/bot.js';
+import { metaParser, verifyMetaSignature, adapters } from '../lib/adapters.js';
+
+function tmpStore() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-'));
+  const s = new Store(path.join(dir, 'db.json'));
+  s.ensureRules(DEFAULT_RULES);
+  return s;
+}
+
+test('normalize يوحّد الهمزات والتشكيل والتاء المربوطة', () => {
+  assert.equal(normalize('أَسعـار'), 'اسعار');
+  assert.equal(normalize('مَشكِلة'), 'مشكله');
+});
+
+test('findRule يطابق الكلمة داخل الجملة', () => {
+  assert.equal(findRule(DEFAULT_RULES, 'كم السعر من فضلك؟').keyword, 'سعر');
+  assert.equal(findRule(DEFAULT_RULES, 'مرحبا'), null);
+});
+
+test('processIncoming ينشئ مهمة ويرسل الرد', async () => {
+  const s = tmpStore();
+  const msg = s.insert('messages', { channelId: 'c1', text: 'عندي مشكلة في الطلب', status: 'new' });
+  const sent = [];
+  const result = await processIncoming(s, msg, async (t) => { sent.push(t); });
+  assert.equal(sent.length, 1);
+  assert.equal(result.replied, true);
+  assert.ok(result.taskId);
+  assert.equal(s.get('tasks', result.taskId).status, 'new');
+});
+
+test('processIncoming يعلّم الرسالة إن تعذّر الرد', async () => {
+  const s = tmpStore();
+  const msg = s.insert('messages', { channelId: 'c1', text: 'ما هو السعر؟', status: 'new' });
+  const result = await processIncoming(s, msg, async () => { throw new Error('محظور'); });
+  assert.equal(result.replied, false);
+  assert.equal(result.error, 'محظور');
+  assert.equal(s.get('messages', msg.id).status, 'needs-reply');
+});
+
+test('التوقيع يقبل الصحيح ويرفض الخاطئ', () => {
+  const body = Buffer.from('{"object":"page"}');
+  const secret = 'abc';
+  const good = 'sha256=' + crypto.createHmac('sha256', secret).update(body).digest('hex');
+  assert.equal(verifyMetaSignature(body, good, secret), true);
+  assert.equal(verifyMetaSignature(body, good, 'other'), false);
+  assert.equal(verifyMetaSignature(body, undefined, secret), false);
+  assert.equal(verifyMetaSignature(body, good, ''), false);
+});
+
+test('محلل ميتا يستخرج رسائل فيسبوك ويتجاهل الصدى', () => {
+  const out = metaParser.parse({
+    object: 'page',
+    entry: [{ id: '111', messaging: [
+      { sender: { id: 'u1' }, timestamp: 1700000000000, message: { mid: 'm1', text: 'سعر' } },
+      { sender: { id: 'me' }, timestamp: 1700000000000, message: { mid: 'm2', text: 'رد', is_echo: true } },
+    ] }],
+  });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].platform, 'facebook');
+  assert.equal(out[0].pageId, '111');
+  assert.equal(out[0].message.chatId, 'u1');
+});
+
+test('محلل واتساب يستخرج الرسائل النصية', () => {
+  const out = adapters.whatsapp.parse({
+    entry: [{ changes: [{ value: {
+      metadata: { phone_number_id: '999' },
+      contacts: [{ wa_id: '2010', profile: { name: 'أحمد' } }],
+      messages: [{ id: 'w1', from: '2010', type: 'text', timestamp: '1700000000', text: { body: 'موعد' } }],
+    } }] }],
+  });
+  assert.equal(out[0].phoneNumberId, '999');
+  assert.equal(out[0].message.sender, 'أحمد');
+  assert.equal(out[0].message.text, 'موعد');
+});

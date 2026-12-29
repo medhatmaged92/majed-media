@@ -1,0 +1,248 @@
+const $ = (sel) => document.querySelector(sel);
+const PLATFORM = { telegram: 'تليجرام', whatsapp: 'واتساب', facebook: 'فيسبوك', instagram: 'إنستغرام', tiktok: 'تيك توك' };
+const TASK_STATUS = { new: 'جديدة', doing: 'قيد التنفيذ', done: 'مكتملة' };
+const CHANNEL_STATUS = {
+  connected: ['متصل', 'ok'],
+  configured: ['مُعدّ، يحتاج ضبط الويب هوك في Meta', 'warn'],
+  manual: ['إدخال يدوي', ''],
+  'needs-public-url': ['يحتاج PUBLIC_URL', 'warn'],
+};
+
+let token = localStorage.getItem('adminToken') || '';
+let channels = [];
+let selectedMessageId = null;
+let activeTab = 'inbox';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtTime = (iso) => (iso ? new Date(iso).toLocaleString('ar', { dateStyle: 'short', timeStyle: 'short' }) : '');
+
+function notify(text, isError = false) {
+  const el = $('#notice');
+  el.textContent = text;
+  el.className = 'notice' + (isError ? ' error' : '');
+  el.hidden = false;
+  clearTimeout(notify.timer);
+  notify.timer = setTimeout(() => { el.hidden = true; }, 5000);
+}
+
+async function api(path, opts = {}) {
+  if (!token) {
+    token = prompt('أدخل رمز المشرف (ADMIN_TOKEN):') || '';
+    if (token) localStorage.setItem('adminToken', token);
+  }
+  const res = await fetch('/api' + path, {
+    method: opts.method || 'GET',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  if (res.status === 401) {
+    token = '';
+    localStorage.removeItem('adminToken');
+    throw new Error('الرمز غير صحيح');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'حدث خطأ');
+  return data;
+}
+
+async function run(fn) {
+  try { await fn(); } catch (err) { notify(err.message, true); }
+}
+
+// ---------- التبويبات ----------
+document.querySelectorAll('nav button').forEach((btn) => {
+  btn.addEventListener('click', () => showTab(btn.dataset.tab));
+});
+
+function showTab(name) {
+  activeTab = name;
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tab').forEach((s) => s.classList.toggle('active', s.id === 'tab-' + name));
+  refresh();
+}
+
+async function refresh() {
+  await run(async () => {
+    channels = await api('/channels');
+    if (activeTab === 'inbox') await loadInbox();
+    if (activeTab === 'tasks') await loadTasks();
+    if (activeTab === 'channels') renderChannels();
+    if (activeTab === 'rules') await loadRules();
+  });
+}
+
+// ---------- الوارد ----------
+async function loadInbox() {
+  const msgs = (await api('/messages')).filter((m) => m.direction === 'in');
+  const chName = Object.fromEntries(channels.map((c) => [c.id, c.name]));
+  $('#msg-list').innerHTML = msgs.length ? msgs.map((m) => `
+    <li class="${m.id === selectedMessageId ? 'selected' : ''}" data-id="${esc(m.id)}">
+      <div class="item-main">
+        <div class="item-title">${esc(m.sender)}</div>
+        <div class="meta">${esc(PLATFORM[m.platform] || m.platform)} · ${esc(chName[m.channelId] || '')} · ${fmtTime(m.ts)}</div>
+        <div>${esc(m.text.slice(0, 120))}</div>
+      </div>
+      ${statusBadge(m.status)}
+    </li>`).join('') : '<li class="muted">لا توجد رسائل بعد.</li>';
+
+  $('#msg-list').querySelectorAll('li[data-id]').forEach((li) => {
+    li.addEventListener('click', () => { selectedMessageId = li.dataset.id; loadInbox(); renderDetail(msgs); });
+  });
+  renderDetail(msgs);
+}
+
+function statusBadge(status) {
+  const map = { new: ['جديدة', 'warn'], 'needs-reply': ['تحتاج ردًا يدويًا', 'bad'], replied: ['تم الرد', 'ok'] };
+  const [label, cls] = map[status] || [status, ''];
+  return `<span class="badge ${cls}">${esc(label)}</span>`;
+}
+
+function renderDetail(msgs) {
+  const msg = msgs.find((m) => m.id === selectedMessageId);
+  const box = $('#msg-detail');
+  if (!msg) { box.innerHTML = '<p class="muted">اختر رسالة لعرضها والرد عليها.</p>'; return; }
+  const ch = channels.find((c) => c.id === msg.channelId);
+  const canSend = ch && ['telegram', 'whatsapp', 'facebook', 'instagram'].includes(ch.platform);
+  box.innerHTML = `
+    <div class="item-title">${esc(msg.sender)}</div>
+    <div class="meta">${esc(PLATFORM[msg.platform] || msg.platform)} · ${fmtTime(msg.ts)}</div>
+    <div class="text">${esc(msg.text)}</div>
+    <form id="reply-form" class="form" style="margin:0;max-width:none">
+      <textarea name="text" rows="3" maxlength="2000" placeholder="${canSend ? 'اكتب ردك' : 'هذه المنصة لا تدعم الرد من النظام، رُد من التطبيق'}" ${canSend ? '' : 'disabled'}></textarea>
+      <div class="actions">
+        <button ${canSend ? '' : 'disabled'}>إرسال الرد</button>
+        <button type="button" class="ghost" id="make-task">حوّلها إلى مهمة</button>
+      </div>
+    </form>`;
+
+  $('#reply-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = e.target.text.value.trim();
+    if (!text) return;
+    run(async () => {
+      await api(`/messages/${msg.id}/reply`, { method: 'POST', body: { text } });
+      notify('تم إرسال الرد');
+      await loadInbox();
+    });
+  });
+
+  $('#make-task').addEventListener('click', () => run(async () => {
+    await api('/tasks', { method: 'POST', body: { title: `متابعة: ${msg.text.slice(0, 80)}` } });
+    notify('أُضيفت المهمة');
+  }));
+}
+
+// ---------- المهام ----------
+async function loadTasks() {
+  const tasks = await api('/tasks');
+  $('#task-list').innerHTML = tasks.length ? tasks.map((t) => `
+    <li data-id="${esc(t.id)}">
+      <div class="item-main">
+        <div class="item-title">${esc(t.title)}</div>
+        <div class="meta">${fmtTime(t.createdAt)}</div>
+      </div>
+      <div class="actions">
+        ${Object.entries(TASK_STATUS).map(([k, v]) => `<button class="${t.status === k ? '' : 'ghost'}" data-status="${k}">${v}</button>`).join('')}
+        <button class="danger" data-del>حذف</button>
+      </div>
+    </li>`).join('') : '<li class="muted">لا توجد مهام.</li>';
+
+  $('#task-list').querySelectorAll('li[data-id]').forEach((li) => {
+    const id = li.dataset.id;
+    li.querySelectorAll('button[data-status]').forEach((b) => b.addEventListener('click', () =>
+      run(async () => { await api(`/tasks/${id}`, { method: 'PATCH', body: { status: b.dataset.status } }); await loadTasks(); })));
+    li.querySelector('button[data-del]').addEventListener('click', () => run(async () => {
+      await api(`/tasks/${id}`, { method: 'DELETE' }); await loadTasks();
+    }));
+  });
+}
+
+$('#task-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const title = e.target.title.value.trim();
+  run(async () => {
+    await api('/tasks', { method: 'POST', body: { title } });
+    e.target.reset();
+    await loadTasks();
+  });
+});
+
+// ---------- القنوات ----------
+function renderChannels() {
+  $('#channel-list').innerHTML = channels.length ? channels.map((c) => {
+    const [label, cls] = CHANNEL_STATUS[c.status] || [c.status, ''];
+    return `
+    <li data-id="${esc(c.id)}">
+      <div class="item-main">
+        <div class="item-title">${esc(c.name)}</div>
+        <div class="meta">${esc(PLATFORM[c.platform])} ${c.token ? '· التوكن ' + esc(c.token) : ''} ${c.phoneNumberId ? '· رقم ' + esc(c.phoneNumberId) : ''} ${c.pageId ? '· معرّف ' + esc(c.pageId) : ''}</div>
+      </div>
+      <span class="badge ${cls}">${esc(label)}</span>
+      <button class="danger" data-del>حذف</button>
+    </li>`;
+  }).join('') : '<li class="muted">لم تُربط أي قناة بعد.</li>';
+
+  $('#channel-list').querySelectorAll('li[data-id]').forEach((li) => {
+    li.querySelector('button[data-del]').addEventListener('click', () => run(async () => {
+      if (!confirm('حذف هذه القناة؟')) return;
+      await api(`/channels/${li.dataset.id}`, { method: 'DELETE' });
+      await refresh();
+    }));
+  });
+}
+
+$('#channel-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  run(async () => {
+    await api('/channels', { method: 'POST', body: f });
+    e.target.reset();
+    notify('تم ربط القناة');
+    await refresh();
+  });
+});
+
+// ---------- قواعد البوت ----------
+async function loadRules() {
+  const rules = await api('/rules');
+  $('#rule-list').innerHTML = rules.length ? rules.map((r) => `
+    <li data-id="${esc(r.id)}">
+      <div class="item-main">
+        <div class="item-title">إذا وردت كلمة «${esc(r.keyword)}»</div>
+        <div class="meta">${r.reply ? 'الرد: ' + esc(r.reply) : 'بدون رد تلقائي'} ${r.createTask ? '· تُنشأ مهمة' : ''}</div>
+      </div>
+      <button class="danger" data-del>حذف</button>
+    </li>`).join('') : '<li class="muted">لا توجد قواعد.</li>';
+
+  $('#rule-list').querySelectorAll('li[data-id]').forEach((li) => {
+    li.querySelector('button[data-del]').addEventListener('click', () => run(async () => {
+      await api(`/rules/${li.dataset.id}`, { method: 'DELETE' }); await loadRules();
+    }));
+  });
+}
+
+$('#rule-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const body = {
+    keyword: f.keyword.value,
+    reply: f.reply.value,
+    createTask: f.createTask.checked,
+    taskTitle: f.taskTitle.value,
+  };
+  run(async () => {
+    await api('/rules', { method: 'POST', body });
+    f.reset();
+    f.createTask.checked = true;
+    await loadRules();
+  });
+});
+
+// تحديث دوري للوارد والمهام
+// لا نحدّث الوارد أثناء كتابة الرد حتى لا يضيع النص
+setInterval(() => {
+  const typing = document.activeElement?.tagName === 'TEXTAREA' && document.activeElement.value.trim();
+  if (typing) return;
+  if (activeTab === 'inbox' || activeTab === 'tasks') refresh();
+}, 5000);
+refresh();

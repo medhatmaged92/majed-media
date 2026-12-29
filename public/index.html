@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>منصة إدارة التواصل</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <strong class="brand">منصة إدارة التواصل</strong>
+    <nav>
+      <button data-tab="inbox" class="active">الوارد</button>
+      <button data-tab="tasks">المهام</button>
+      <button data-tab="channels">القنوات</button>
+      <button data-tab="rules">قواعد البوت</button>
+    </nav>
+  </header>
+
+  <main>
+    <p id="notice" class="notice" hidden></p>
+
+    <section id="tab-inbox" class="tab active">
+      <div class="split">
+        <ul id="msg-list" class="list"></ul>
+        <div id="msg-detail" class="card detail"><p class="muted">اختر رسالة لعرضها والرد عليها.</p></div>
+      </div>
+    </section>
+
+    <section id="tab-tasks" class="tab">
+      <form id="task-form" class="row">
+        <input name="title" placeholder="عنوان مهمة جديدة" required maxlength="200">
+        <button>إضافة</button>
+      </form>
+      <ul id="task-list" class="list"></ul>
+    </section>
+
+    <section id="tab-channels" class="tab">
+      <form id="channel-form" class="card form">
+        <h2>ربط قناة جديدة</h2>
+        <label>المنصة
+          <select name="platform">
+            <option value="telegram">تليجرام</option>
+            <option value="whatsapp">واتساب</option>
+            <option value="facebook">فيسبوك (صفحة)</option>
+            <option value="instagram">إنستغرام</option>
+            <option value="tiktok">تيك توك (إدخال يدوي)</option>
+          </select>
+        </label>
+        <label>الاسم <input name="name" required maxlength="80"></label>
+        <label>التوكن <input name="token" type="password" autocomplete="off"></label>
+        <label>معرّف رقم الهاتف (واتساب) <input name="phoneNumberId" inputmode="numeric"></label>
+        <label>معرّف الصفحة أو الحساب (فيسبوك/إنستغرام) <input name="pageId" inputmode="numeric"></label>
+        <p class="muted small">تيليجرام: توكن البوت من BotFather. واتساب: توكن وصول ومعرّف رقم الهاتف من Meta. تيك توك لا يتيح إرسالًا تلقائيًا، لذا تُدخل رسائله يدويًا.</p>
+        <button>ربط القناة</button>
+      </form>
+      <ul id="channel-list" class="list"></ul>
+    </section>
+
+    <section id="tab-rules" class="tab">
+      <form id="rule-form" class="card form">
+        <h2>قاعدة جديدة للبوت</h2>
+        <label>الكلمة المفتاحية <input name="keyword" required maxlength="60"></label>
+        <label>الرد التلقائي <textarea name="reply" rows="3" maxlength="1000"></textarea></label>
+        <label class="check"><input name="createTask" type="checkbox" checked> إنشاء مهمة للفريق</label>
+        <label>عنوان المهمة <input name="taskTitle" maxlength="200"></label>
+        <button>إضافة القاعدة</button>
+      </form>
+      <ul id="rule-list" class="list"></ul>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
