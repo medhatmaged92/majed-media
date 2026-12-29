@@ -20,7 +20,7 @@ if (ADMIN_TOKEN.length < 16) {
   process.exit(1);
 }
 
-const store = new Store(DB_FILE);
+const store = await new Store({ file: DB_FILE, databaseUrl: process.env.DATABASE_URL }).init();
 store.ensureRules(DEFAULT_RULES);
 
 const safeEqual = (a, b) => {

@@ -8,9 +8,9 @@ import { Store } from '../lib/store.js';
 import { DEFAULT_RULES, findRule, normalize, processIncoming } from '../lib/bot.js';
 import { metaParser, verifyMetaSignature, adapters } from '../lib/adapters.js';
 
-function tmpStore() {
+async function tmpStore() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-'));
-  const s = new Store(path.join(dir, 'db.json'));
+  const s = await new Store({ file: path.join(dir, 'db.json') }).init();
   s.ensureRules(DEFAULT_RULES);
   return s;
 }
@@ -26,7 +26,7 @@ test('findRule يطابق الكلمة داخل الجملة', () => {
 });
 
 test('processIncoming ينشئ مهمة ويرسل الرد', async () => {
-  const s = tmpStore();
+  const s = await tmpStore();
   const msg = s.insert('messages', { channelId: 'c1', text: 'عندي مشكلة في الطلب', status: 'new' });
   const sent = [];
   const result = await processIncoming(s, msg, async (t) => { sent.push(t); });
@@ -37,7 +37,7 @@ test('processIncoming ينشئ مهمة ويرسل الرد', async () => {
 });
 
 test('processIncoming يعلّم الرسالة إن تعذّر الرد', async () => {
-  const s = tmpStore();
+  const s = await tmpStore();
   const msg = s.insert('messages', { channelId: 'c1', text: 'ما هو السعر؟', status: 'new' });
   const result = await processIncoming(s, msg, async () => { throw new Error('محظور'); });
   assert.equal(result.replied, false);

@@ -60,11 +60,16 @@ public/            الواجهة (RTL، مبنية على نظام التصمي
 test/              الاختبارات
 ```
 
-## النشر على Render
+## النشر على Render (خطة مجانية)
 
-1. افتح هذا الرابط وسجّل دخولك بحساب Render (خطة مدفوعة لأن الـ disk الدائم يتطلب ذلك):
+الخطة المجانية ليس فيها disk دائم، فالبيانات تُحفظ في قاعدة PostgreSQL خارجية مجانية (مثل Neon).
+
+1. أنشئ قاعدة بيانات مجانية على https://neon.tech وانسخ رابط الاتصال (`postgres://...`).
+2. افتح هذا الرابط وسجّل دخولك بحساب Render:
    `https://render.com/deploy?repo=https://github.com/medhatmaged92/majed-media`
-2. اختر Blueprint وأكمل. Render يقرأ `render.yaml`، وينشئ الخدمة والـ disk، ويولّد `ADMIN_TOKEN` تلقائيًا.
-3. بعد أول نشر، انسخ عنوان الخدمة (مثل `https://majed-media.onrender.com`) وأضفه كقيمة `PUBLIC_URL` في إعدادات Environment، ثم أعد النشر.
-4. ادخل إلى `ADMIN_TOKEN` من تبويب Environment وانسخه لتدخله في التطبيق.
-5. أضف `META_APP_SECRET` و`WHATSAPP_VERIFY_TOKEN` و`META_VERIFY_TOKEN` حين تجهز منصات Meta.
+3. اختر Blueprint وأكمل. Render يقرأ `render.yaml` ويولّد `ADMIN_TOKEN` تلقائيًا.
+4. في تبويب Environment أضف `DATABASE_URL` برابط Neon، ثم `PUBLIC_URL` بعنوان الخدمة (مثل `https://majed-media.onrender.com`)، وأعد النشر.
+5. انسخ `ADMIN_TOKEN` من نفس التبويب وادخله في التطبيق.
+6. أضف `META_APP_SECRET` و`WHATSAPP_VERIFY_TOKEN` و`META_VERIFY_TOKEN` حين تجهز منصات Meta.
+
+ملاحظة: الخطة المجانية تنام بعد فترة بدون نشاط، وأول طلب بعدها يتأخر دقيقة تقريبًا. ويب هوك تليجرام يعيد المحاولة، فالرسائل لا تضيع.
