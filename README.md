@@ -59,3 +59,12 @@ lib/adapters.js    إرسال واستقبال كل منصة
 public/            الواجهة (RTL، مبنية على نظام التصميم)
 test/              الاختبارات
 ```
+
+## النشر على Render
+
+1. افتح هذا الرابط وسجّل دخولك بحساب Render (خطة مدفوعة لأن الـ disk الدائم يتطلب ذلك):
+   `https://render.com/deploy?repo=https://github.com/medhatmaged92/majed-media`
+2. اختر Blueprint وأكمل. Render يقرأ `render.yaml`، وينشئ الخدمة والـ disk، ويولّد `ADMIN_TOKEN` تلقائيًا.
+3. بعد أول نشر، انسخ عنوان الخدمة (مثل `https://majed-media.onrender.com`) وأضفه كقيمة `PUBLIC_URL` في إعدادات Environment، ثم أعد النشر.
+4. ادخل إلى `ADMIN_TOKEN` من تبويب Environment وانسخه لتدخله في التطبيق.
+5. أضف `META_APP_SECRET` و`WHATSAPP_VERIFY_TOKEN` و`META_VERIFY_TOKEN` حين تجهز منصات Meta.
