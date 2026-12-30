@@ -157,16 +157,31 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); outl
 
 progress { width: 100%; accent-color: var(--gold); }
 
-/* خلفية بنقوش فرعونية خفيفة: لوتس ورموز صغيرة، بشفافية منخفضة حتى لا تعطّل قراءة النص */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: url("bg-light.svg") repeat;
-  opacity: 0.16;
+
+/* التصميم د: شريط هيروغليفي تحت الهيدر، عناوين وأيقونات برونزية، وإطار منحوت للكروت */
+.top { position: relative; background: linear-gradient(var(--surface-200), var(--surface-100)); border-bottom: 0; }
+.top::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 30px;
+  background: var(--surface-100) url("strip.svg") center / auto 22px repeat-x;
+  border-bottom: 2px double var(--gold); pointer-events: none;
+}
+.brand, h1, h2, h3, .card h3 {
+  background: linear-gradient(180deg, #e0b25e 0%, #b8862b 45%, #7a4e17 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  font-family: var(--font-display); font-weight: 700;
+}
+.brand .ankh { color: #b8862b; }
+nav button.active {
+  background: linear-gradient(180deg, #f3e2b4, #d9b26a); color: #3b2a12;
+  border: 1px solid #8a5a1c; box-shadow: inset 0 1px 0 rgba(255,255,255,.5);
+}
+.card {
+  border: 1px solid var(--border);
+  box-shadow: inset 0 0 0 4px var(--surface-100), inset 0 0 0 5px rgba(184,134,43,.45), var(--shadow);
 }
 @media (prefers-color-scheme: dark) {
-  body::before { background-image: url("bg-dark.svg"); opacity: 0.16; }
+  .brand, h1, h2, h3, .card h3 { background: linear-gradient(180deg, #f5d28a 0%, #c9a24a 50%, #8f6a2a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .top { background: linear-gradient(var(--surface-200), var(--surface-100)); }
+  .top::after { border-bottom-color: #c9a24a; }
+  nav button.active { background: linear-gradient(180deg, #e2b65a, #9c7330); color: #0e1a2b; }
 }
