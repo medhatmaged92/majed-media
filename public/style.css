@@ -185,3 +185,9 @@ nav button.active {
   .top::after { border-bottom-color: #c9a24a; }
   nav button.active { background: linear-gradient(180deg, #e2b65a, #9c7330); color: #0e1a2b; }
 }
+
+/* الوضع الليلي: كحلي نيلي مع تمثال توت عنخ آمون بخطوط ذهبية خفيفة */
+@media (prefers-color-scheme: dark) {
+  body { background: radial-gradient(900px 600px at 80% 20%, #1c3152 0%, rgba(28,49,82,0) 60%), linear-gradient(#0b1626, #070f1c); background-attachment: fixed; }
+  body::before { content: ""; position: fixed; right: -40px; bottom: -20px; width: 420px; height: 504px; z-index: -1; pointer-events: none; background: url("tut.svg") no-repeat center / contain; opacity: 0.22; }
+}
