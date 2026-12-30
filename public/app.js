@@ -367,7 +367,7 @@ setInterval(() => {
 refresh();
 
 // ---------- التحليل ----------
-const LABELS = { reach: 'الوصول', views: 'المشاهدات', likes: 'الإعجابات', comments: 'التعليقات', saves: 'الحفظ', shares: 'المشاركات', newFollowers: 'متابعين جدد', profile_views: 'زيارات البروفايل', engagements: 'التفاعلات' };
+const LABELS = { reach: 'الوصول', views: 'المشاهدات', likes: 'الإعجابات', comments: 'التعليقات', saves: 'الحفظ', shares: 'المشاركات', newFollowers: 'متابعين جدد', profile_views: 'زيارات البروفايل', engagements: 'التفاعلات', spend: 'الإنفاق', clicks: 'النقرات' };
 
 function statCard(label, value) {
   const div = document.createElement('div');
@@ -408,6 +408,14 @@ async function loadAnalytics() {
     const h = document.createElement('h3');
     h.textContent = p.label;
     card.append(h);
+    if (p.error) {
+      const e = document.createElement('p');
+      e.className = 'muted';
+      e.textContent = 'مش متوصلة أو فيها مشكلة: تأكد من ربطها في Windsor.';
+      card.append(e);
+      platforms.append(card);
+      continue;
+    }
     const ul = document.createElement('ul');
     ul.className = 'stats';
     for (const [key, label] of Object.entries(LABELS)) {

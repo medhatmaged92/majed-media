@@ -11,7 +11,9 @@ test('يجمع الأرقام اليومية ويرجعها مرتبة لكل م
   const fake = async (url) => {
     calls.push(String(url));
     const u = String(url);
-    const data = u.includes('/facebook_organic')
+    const data = u.includes('/facebook?')
+      ? []
+      : u.includes('/facebook_organic')
       ? [{ date: '2026-12-29', page_impressions: 40, page_post_engagements: 6, page_views_total: 3 }]
       : u.includes('/instagram')
       ? [{ date: '2026-12-29', reach_1d: 10, views: 4, likes: 2, comments: 1, saves: 0, shares: 0, follower_count_1d: 3 },
@@ -34,7 +36,22 @@ test('يجمع الأرقام اليومية ويرجعها مرتبة لكل م
   assert.ok(calls.every((u) => u.includes('api_key=k') && u.includes('date_from=2026-12-24')));
 });
 
-test('خطأ من Windsor يرفع استثناء بدون كشف المفتاح', async () => {
-  const a = createAnalytics({ WINDSOR_API_KEY: 'secret-key' }, async () => ({ ok: false, status: 401 }));
-  await assert.rejects(a.summary(3), (err) => /401/.test(err.message) && !err.message.includes('secret-key'));
+test('خطأ من Windsor في منصة واحدة لا يوقف الباقي، ومن غير كشف المفتاح', async () => {
+  const a = createAnalytics({ WINDSOR_API_KEY: 'secret-key' }, async (url) => (
+    String(url).includes('/facebook?') ? { ok: false, status: 401 } : { ok: true, json: async () => ({ data: [] }) }));
+  const r = await a.summary(3);
+  assert.match(r.platforms.facebook.error, /401/);
+  assert.ok(!r.platforms.facebook.error.includes('secret-key'));
+  assert.equal(r.platforms.instagram.error, undefined);
+});
+
+test('إعلانات فيسبوك بتتجمع على التاريخ', async () => {
+  const a = createAnalytics({ WINDSOR_API_KEY: 'k' }, async () => ({ ok: true, json: async () => ({ data: [
+    { date: '2026-12-29', campaign: 'A', spend: 10.5, impressions: 100, clicks: 3 },
+    { date: '2026-12-29', campaign: 'B', spend: 4.5, impressions: 50, clicks: 1 }] }) }));
+  const r = await a.summary(1, new Date('2026-12-29T10:00:00Z'));
+  assert.equal(r.platforms.facebook.daily.length, 1);
+  assert.equal(r.platforms.facebook.totals.spend, 15);
+  assert.equal(r.platforms.facebook.totals.views, 150);
+  assert.equal(r.platforms.facebook.daily[0].clicks, 4);
 });
