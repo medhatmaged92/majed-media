@@ -156,3 +156,17 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); outl
 [hidden] { display: none !important; }
 
 progress { width: 100%; accent-color: var(--gold); }
+
+/* خلفية بنقوش فرعونية خفيفة: لوتس ورموز صغيرة، بشفافية منخفضة حتى لا تعطّل قراءة النص */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("bg-light.svg") repeat;
+  opacity: 0.16;
+}
+@media (prefers-color-scheme: dark) {
+  body::before { background-image: url("bg-dark.svg"); opacity: 0.16; }
+}
