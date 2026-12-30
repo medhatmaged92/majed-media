@@ -206,6 +206,7 @@ api.post('/rules', (req, res) => {
     reply: String(req.body?.reply || '').trim().slice(0, 1000),
     createTask: Boolean(req.body?.createTask),
     taskTitle: String(req.body?.taskTitle || '').trim().slice(0, 200),
+    handoff: Boolean(req.body?.handoff),
   });
   res.status(201).json(rule);
 });

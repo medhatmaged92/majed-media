@@ -73,18 +73,3 @@ test/              الاختبارات
 6. أضف `META_APP_SECRET` و`WHATSAPP_VERIFY_TOKEN` و`META_VERIFY_TOKEN` حين تجهز منصات Meta.
 
 ملاحظة: الخطة المجانية تنام بعد فترة بدون نشاط، وأول طلب بعدها يتأخر دقيقة تقريبًا. ويب هوك تليجرام يعيد المحاولة، فالرسائل لا تضيع.
-
-## النشر على Zeabur (خطة مجانية)
-
-حسب [وثائق Zeabur للخطة المجانية](https://zeabur.com/docs/pricing/free-plan) الخطة المجانية لا تطلب بطاقة ائتمان. الخدمة بتنام بعد فترة من غير نشاط.
-
-1. سجّل دخول على https://zeabur.com باستخدام GitHub.
-2. اختار **Create Project** ثم **Deploy from GitHub**، واختار `majed-media`. Zeabur بيكتشف `Dockerfile` تلقائيًا.
-3. في تبويب **Variables** للخدمة أضف:
-   - `ADMIN_TOKEN`: مفتاح طويل (16 حرفًا على الأقل). ولّده بـ `openssl rand -hex 24`.
-   - `DATABASE_URL`: رابط اتصال Neon.
-4. في تبويب **Networking** اضغط **Generate Domain** وانسخ العنوان.
-5. أضف `PUBLIC_URL` بالعنوان ده وأعد النشر.
-6. أضف `META_APP_SECRET` و`WHATSAPP_VERIFY_TOKEN` و`META_VERIFY_TOKEN` حين تجهز منصات Meta.
-
-التطبيق بيقرأ `PORT` تلقائيًا، فلا تحتاج تضبطه بنفسك.

@@ -92,7 +92,12 @@ async function loadInbox() {
 }
 
 function statusBadge(status) {
-  const map = { new: ['جديدة', 'warn'], 'needs-reply': ['تحتاج ردًا يدويًا', 'bad'], replied: ['تم الرد', 'ok'] };
+  const map = {
+    new: ['جديدة', 'warn'],
+    'needs-reply': ['تحتاج ردًا يدويًا', 'bad'],
+    handoff: ['محوّلة لفريقك', 'bad'],
+    replied: ['تم الرد', 'ok'],
+  };
   const [label, cls] = map[status] || [status, ''];
   return `<span class="badge ${cls}">${esc(label)}</span>`;
 }
@@ -209,7 +214,7 @@ async function loadRules() {
     <li data-id="${esc(r.id)}">
       <div class="item-main">
         <div class="item-title">إذا وردت كلمة «${esc(r.keyword)}»</div>
-        <div class="meta">${r.reply ? 'الرد: ' + esc(r.reply) : 'بدون رد تلقائي'} ${r.createTask ? '· تُنشأ مهمة' : ''}</div>
+        <div class="meta">${r.reply ? 'الرد: ' + esc(r.reply) : 'بدون رد تلقائي'} ${r.createTask ? '· تُنشأ مهمة' : ''} ${r.handoff ? '· تحويل للفريق' : ''}</div>
       </div>
       <button class="danger" data-del>حذف</button>
     </li>`).join('') : '<li class="muted">لا توجد قواعد.</li>';
@@ -229,11 +234,13 @@ $('#rule-form').addEventListener('submit', (e) => {
     reply: f.reply.value,
     createTask: f.createTask.checked,
     taskTitle: f.taskTitle.value,
+    handoff: f.handoff.checked,
   };
   run(async () => {
     await api('/rules', { method: 'POST', body });
     f.reset();
     f.createTask.checked = true;
+    f.handoff.checked = false;
     await loadRules();
   });
 });

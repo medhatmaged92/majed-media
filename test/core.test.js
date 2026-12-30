@@ -81,3 +81,23 @@ test('محلل واتساب يستخرج الرسائل النصية', () => {
   assert.equal(out[0].message.sender, 'أحمد');
   assert.equal(out[0].message.text, 'موعد');
 });
+
+test('قاعدة التحويل تضع الرسالة في حالة handoff وتنشئ مهمة', async () => {
+  const s = await tmpStore();
+  const msg = s.insert('messages', { channelId: 'c1', text: 'عايز أكلم موظف', status: 'new' });
+  const sent = [];
+  const result = await processIncoming(s, msg, async (t) => { sent.push(t); });
+  assert.equal(result.handoff, true);
+  assert.equal(sent.length, 1);
+  assert.equal(s.get('messages', msg.id).status, 'handoff');
+  assert.ok(s.get('messages', msg.id).handoffAt);
+  assert.ok(result.taskId);
+});
+
+test('قاعدة عادية لا تحوّل المحادثة', async () => {
+  const s = await tmpStore();
+  const msg = s.insert('messages', { channelId: 'c1', text: 'ما هو السعر', status: 'new' });
+  const result = await processIncoming(s, msg, async () => {});
+  assert.equal(result.handoff, undefined);
+  assert.notEqual(s.get('messages', msg.id).status, 'handoff');
+});
