@@ -30,7 +30,7 @@ async function api(path, opts = {}) {
     token = prompt('أدخل رمز المشرف (ADMIN_TOKEN):') || '';
     if (token) localStorage.setItem('adminToken', token);
   }
-  const res = await fetch('/api' + path, {
+  const res = await fetch((window.API_BASE || '') + '/api' + path, {
     method: opts.method || 'GET',
     headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
@@ -314,6 +314,7 @@ $('#rule-form').addEventListener('submit', (e) => {
 // تحديث دوري للوارد والمهام
 // لا نحدّث الوارد أثناء كتابة الرد حتى لا يضيع النص
 setInterval(() => {
+  if (document.hidden) return; // لا نشغّل قاعدة البيانات والصفحة في الخلفية
   const typing = document.activeElement?.tagName === 'TEXTAREA' && document.activeElement.value.trim();
   if (typing) return;
   if (activeTab === 'inbox' || activeTab === 'tasks') refresh();

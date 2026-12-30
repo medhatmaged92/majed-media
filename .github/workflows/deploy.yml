@@ -1,0 +1,74 @@
+# ينشر الخادم على Neon Functions والواجهة على GitHub Pages. كلاهما مجاني وبدون كارت.
+# التشغيل يدوي: Actions ثم Deploy ثم Run workflow.
+name: Deploy
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: deploy
+
+env:
+  NEON_PROJECT_ID: proud-truth-54010021
+  NEON_BRANCH: br-nameless-term-bo0wqd5r
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+
+      - name: Check secrets
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          [ -n "$NEON_API_KEY" ] || { echo "::error::أضف NEON_API_KEY في Settings > Secrets and variables > Actions"; exit 1; }
+          [ "${#ADMIN_TOKEN}" -ge 16 ] || { echo "::error::أضف ADMIN_TOKEN (16 حرفًا على الأقل)"; exit 1; }
+
+      - uses: actions/configure-pages@v5
+        id: site
+
+      - name: Deploy server to Neon Functions
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          WHATSAPP_VERIFY_TOKEN: ${{ secrets.WHATSAPP_VERIFY_TOKEN }}
+          META_VERIFY_TOKEN: ${{ secrets.META_VERIFY_TOKEN }}
+          ALLOWED_ORIGIN: ${{ steps.site.outputs.origin }}
+        run: |
+          args=(--env "ADMIN_TOKEN=$ADMIN_TOKEN" --config-var "ALLOWED_ORIGIN=$ALLOWED_ORIGIN")
+          for name in BUFFER_API_KEY META_APP_SECRET WHATSAPP_VERIFY_TOKEN META_VERIFY_TOKEN; do
+            if [ -n "${!name}" ]; then args+=(--env "$name=${!name}"); fi
+          done
+          npx --yes neon@9.26.0 functions deploy hub --src functions/hub/index.js \
+            --project-id "$NEON_PROJECT_ID" --branch "$NEON_BRANCH" "${args[@]}"
+          url=$(npx --yes neon@9.26.0 functions list --project-id "$NEON_PROJECT_ID" --branch "$NEON_BRANCH" --output json \
+            | jq -er '.[] | select(.slug == "hub") | .invocation_url | rtrimstr("/")')
+          echo "window.API_BASE = '$url';" > public/config.js
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$url/api/channels" || true)
+            [ "$code" = 401 ] && exit 0
+            echo "server answered $code, retrying"; sleep 10
+          done
+          echo "::error::الخادم لا يستجيب كما هو متوقع"; exit 1
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - uses: actions/deploy-pages@v4
+        id: pages
