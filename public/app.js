@@ -422,6 +422,14 @@ async function loadAnalytics() {
       if (p.totals[key] !== undefined && (p.totals[key] || key === 'reach')) ul.append(statCard(label, p.totals[key]));
     }
     card.append(ul);
+    if (!p.daily.length) {
+      const empty = document.createElement('p');
+      empty.className = 'muted';
+      empty.textContent = 'مفيش بيانات في الفترة دي. جرّب 90 يوم، ولو لسه فاضي اتأكد إن الحساب متوصل في Windsor وفيه إعلانات شغالة.';
+      card.append(empty);
+      platforms.append(card);
+      continue;
+    }
     const table = document.createElement('table');
     table.className = 'daily';
     const head = table.insertRow();
