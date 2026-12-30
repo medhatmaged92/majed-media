@@ -103,7 +103,8 @@
     <section id="tab-rules" class="tab">
       <form id="rule-form" class="card form">
         <h2>قاعدة جديدة للبوت</h2>
-        <label>الكلمة المفتاحية <input name="keyword" required maxlength="60"></label>
+        <label>الكلمات المفتاحية <input name="keyword" required maxlength="200" placeholder="سعر، بكام، تكلفة"></label>
+        <p class="muted small">افصل بين الكلمات بفاصلة. علامة * تعني أي رسالة لم تطابق قاعدة أخرى.</p>
         <label>الرد التلقائي <textarea name="reply" rows="3" maxlength="1000"></textarea></label>
         <label class="check"><input name="createTask" type="checkbox" checked> إنشاء مهمة للفريق</label>
         <label class="check"><input name="handoff" type="checkbox"> تحويل المحادثة لأحد أفراد الفريق</label>

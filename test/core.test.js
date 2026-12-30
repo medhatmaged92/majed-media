@@ -21,8 +21,8 @@ test('normalize يوحّد الهمزات والتشكيل والتاء المر
 });
 
 test('findRule يطابق الكلمة داخل الجملة', () => {
-  assert.equal(findRule(DEFAULT_RULES, 'كم السعر من فضلك؟').keyword, 'سعر');
-  assert.equal(findRule(DEFAULT_RULES, 'مرحبا'), null);
+  assert.equal(findRule(DEFAULT_RULES, 'كم السعر من فضلك؟').id, 'default-price');
+  assert.equal(findRule([{ keyword: 'سعر' }], 'مرحبا'), null);
 });
 
 test('processIncoming ينشئ مهمة ويرسل الرد', async () => {
@@ -100,4 +100,41 @@ test('قاعدة عادية لا تحوّل المحادثة', async () => {
   const result = await processIncoming(s, msg, async () => {});
   assert.equal(result.handoff, undefined);
   assert.notEqual(s.get('messages', msg.id).status, 'handoff');
+});
+
+test('الردود الجاهزة تختار القاعدة المناسبة', () => {
+  const cases = {
+    'السلام عليكم بكام الطقم؟': 'default-price',
+    'عايز اعرف سعرها': 'default-price',
+    'عايز أحجز يوم الجمعة': 'default-booking',
+    'انتو فين': 'default-info',
+    'عايز أكلم موظف': 'default-human',
+    'الموظفين عندكم فيهم مشكلة': 'default-human',
+    'شكرًا': 'default-thanks',
+    'السلام عليكم': 'default-hello',
+    '/start': 'default-hello',
+    'لونها أزرق': 'default-other',
+    'مدفين': 'default-other',
+  };
+  for (const [text, id] of Object.entries(cases)) assert.equal(findRule(DEFAULT_RULES, text).id, id, text);
+});
+
+test('قاعدة المستخدم تسبق الردود الجاهزة', () => {
+  assert.equal(findRule([...DEFAULT_RULES, { id: 'mine', keyword: 'بكام' }], 'بكام؟').id, 'mine');
+});
+
+test('الرد العام لا يتكرر في محادثة جارية', async () => {
+  const s = await tmpStore();
+  const base = { channelId: 'c1', externalChatId: 'x' };
+  const msg = s.insert('messages', { ...base, direction: 'in', text: 'لونها أزرق', status: 'new' });
+  const sent = [];
+  const deliver = async (text) => {
+    sent.push(text);
+    s.insert('messages', { ...base, direction: 'out', text, ts: new Date().toISOString() });
+  };
+  await processIncoming(s, msg, deliver);
+  assert.equal(await processIncoming(s, msg, deliver), null);
+  assert.equal(sent.length, 1);
+  await processIncoming(s, { ...msg, text: 'بكام' }, deliver);
+  assert.equal(sent.length, 2);
 });

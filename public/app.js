@@ -275,11 +275,11 @@ $('#channel-form').addEventListener('submit', (e) => {
 
 // ---------- قواعد البوت ----------
 async function loadRules() {
-  const rules = await api('/rules');
+  const rules = (await api('/rules')).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   $('#rule-list').innerHTML = rules.length ? rules.map((r) => `
     <li data-id="${esc(r.id)}">
       <div class="item-main">
-        <div class="item-title">إذا وردت كلمة «${esc(r.keyword)}»</div>
+        <div class="item-title">${r.keyword === '*' ? 'أي رسالة أخرى' : `إذا وردت: ${esc(r.keyword)}`}</div>
         <div class="meta">${r.reply ? 'الرد: ' + esc(r.reply) : 'بدون رد تلقائي'} ${r.createTask ? '· تُنشأ مهمة' : ''} ${r.handoff ? '· تحويل للفريق' : ''}</div>
       </div>
       <button class="danger" data-del>حذف</button>
