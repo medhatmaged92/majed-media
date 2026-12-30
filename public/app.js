@@ -67,6 +67,7 @@ async function refresh() {
     if (activeTab === 'inbox') await loadInbox();
     if (activeTab === 'publish') await loadPublish();
     if (activeTab === 'tasks') await loadTasks();
+    if (activeTab === 'analytics') await loadAnalytics();
     if (activeTab === 'channels') renderChannels();
     if (activeTab === 'rules') await loadRules();
   });
@@ -364,3 +365,65 @@ setInterval(() => {
   if (activeTab === 'inbox' || activeTab === 'tasks') refresh();
 }, 5000);
 refresh();
+
+// ---------- التحليل ----------
+const LABELS = { reach: 'الوصول', views: 'المشاهدات', likes: 'الإعجابات', comments: 'التعليقات', saves: 'الحفظ', shares: 'المشاركات', newFollowers: 'متابعين جدد', profile_views: 'زيارات البروفايل' };
+
+function statCard(label, value) {
+  const div = document.createElement('div');
+  div.className = 'card stat';
+  const strong = document.createElement('strong');
+  strong.textContent = Number(value).toLocaleString('ar-EG');
+  const span = document.createElement('span');
+  span.textContent = label;
+  div.append(strong, span);
+  return div;
+}
+
+async function loadAnalytics() {
+  const days = document.getElementById('analytics-days').value;
+  const data = await api('/analytics?days=' + encodeURIComponent(days));
+  const note = document.getElementById('analytics-note');
+  const totals = document.getElementById('analytics-totals');
+  const platforms = document.getElementById('analytics-platforms');
+  totals.replaceChildren();
+  platforms.replaceChildren();
+  if (!data.enabled) {
+    note.hidden = false;
+    note.textContent = 'التحليلات مش مفعّلة. لازم يتضاف مفتاح Windsor على السيرفر.';
+    return;
+  }
+  note.hidden = true;
+  note.textContent = '';
+  const period = document.createElement('p');
+  period.className = 'muted';
+  period.textContent = `من ${data.from} إلى ${data.to}`;
+  platforms.append(period);
+  for (const key of ['reach', 'likes', 'comments', 'newFollowers']) {
+    totals.append(statCard(LABELS[key], data.totals[key]));
+  }
+  for (const p of Object.values(data.platforms)) {
+    const card = document.createElement('section');
+    card.className = 'card';
+    const h = document.createElement('h3');
+    h.textContent = p.label;
+    card.append(h);
+    const ul = document.createElement('ul');
+    ul.className = 'stats';
+    for (const [key, label] of Object.entries(LABELS)) {
+      if (p.totals[key] !== undefined && (p.totals[key] || key === 'reach')) ul.append(statCard(label, p.totals[key]));
+    }
+    card.append(ul);
+    const table = document.createElement('table');
+    table.className = 'daily';
+    const head = table.insertRow();
+    ['اليوم', 'الوصول', 'الإعجابات', 'التعليقات'].forEach((t) => { const th = document.createElement('th'); th.textContent = t; head.append(th); });
+    for (const row of [...p.daily].reverse()) {
+      const tr = table.insertRow();
+      [row.date, row.reach ?? 0, row.likes ?? 0, row.comments ?? 0].forEach((v) => { tr.insertCell().textContent = String(v); });
+    }
+    card.append(table);
+    platforms.append(card);
+  }
+}
+document.getElementById('analytics-days').addEventListener('change', () => refresh());

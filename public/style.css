@@ -77,7 +77,7 @@ nav button {
 }
 nav button.active { color: var(--brand); background: var(--brand-soft); border-color: var(--gold); }
 
-main { padding: var(--space-6); max-width: 1100px; margin: 0 auto; }
+main { padding: 48px var(--space-6) var(--space-6); max-width: 1100px; margin: 0 auto; }
 .tab { display: none; }
 .tab.active { display: block; }
 
@@ -191,3 +191,12 @@ nav button.active {
   body { background: radial-gradient(900px 600px at 80% 20%, #1c3152 0%, rgba(28,49,82,0) 60%), linear-gradient(#0b1626, #070f1c); background-attachment: fixed; }
   body::before { content: ""; position: fixed; right: -40px; bottom: -20px; width: 420px; height: 504px; z-index: -1; pointer-events: none; background: url("tut.svg") no-repeat center / contain; opacity: 0.22; }
 }
+
+/* التحليل */
+.stats { display: flex; flex-wrap: wrap; gap: var(--space-4); list-style: none; padding: 0; margin: var(--space-4) 0; }
+.stat { min-width: 140px; text-align: center; }
+.stat strong { display: block; font: 700 22px/30px var(--font-display); color: var(--brand); }
+.stat span { color: var(--ink-muted); font-size: 13px; }
+table.daily { width: 100%; border-collapse: collapse; margin-top: var(--space-4); }
+table.daily th, table.daily td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; }
+.muted { color: var(--ink-muted); }
