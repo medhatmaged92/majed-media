@@ -367,7 +367,7 @@ setInterval(() => {
 refresh();
 
 // ---------- التحليل ----------
-const LABELS = { reach: 'الوصول', views: 'المشاهدات', likes: 'الإعجابات', comments: 'التعليقات', saves: 'الحفظ', shares: 'المشاركات', newFollowers: 'متابعين جدد', profile_views: 'زيارات البروفايل' };
+const LABELS = { reach: 'الوصول', views: 'المشاهدات', likes: 'الإعجابات', comments: 'التعليقات', saves: 'الحفظ', shares: 'المشاركات', newFollowers: 'متابعين جدد', profile_views: 'زيارات البروفايل', engagements: 'التفاعلات' };
 
 function statCard(label, value) {
   const div = document.createElement('div');
@@ -417,10 +417,10 @@ async function loadAnalytics() {
     const table = document.createElement('table');
     table.className = 'daily';
     const head = table.insertRow();
-    ['اليوم', 'الوصول', 'الإعجابات', 'التعليقات'].forEach((t) => { const th = document.createElement('th'); th.textContent = t; head.append(th); });
+    ['اليوم', 'الوصول / المشاهدات', 'الإعجابات / التفاعل', 'التعليقات'].forEach((t) => { const th = document.createElement('th'); th.textContent = t; head.append(th); });
     for (const row of [...p.daily].reverse()) {
       const tr = table.insertRow();
-      [row.date, row.reach ?? 0, row.likes ?? 0, row.comments ?? 0].forEach((v) => { tr.insertCell().textContent = String(v); });
+      [row.date, row.reach ?? row.views ?? 0, row.likes ?? row.engagements ?? 0, row.comments ?? 0].forEach((v) => { tr.insertCell().textContent = String(v); });
     }
     card.append(table);
     platforms.append(card);
