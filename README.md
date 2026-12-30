@@ -70,6 +70,20 @@ public/            الواجهة (RTL، مبنية على نظام التصمي
 test/              الاختبارات
 ```
 
+## الاستضافة المجانية (Neon + GitHub Pages)
+
+بدون كارت. الخادم يعمل على Neon Functions بجانب قاعدة البيانات، والواجهة على GitHub Pages.
+
+1. في Neon: Account settings ثم API keys، أنشئ مفتاحًا.
+2. في GitHub: Settings ثم Secrets and variables ثم Actions، أضف:
+   - `NEON_API_KEY`: المفتاح من الخطوة 1.
+   - `ADMIN_TOKEN`: كلمة سر من اختيارك لدخول التطبيق، 16 حرفًا على الأقل.
+   - `BUFFER_API_KEY` (اختياري الآن): لتبويب النشر.
+3. في GitHub: Settings ثم Pages، اختر Source: GitHub Actions.
+4. في GitHub: Actions ثم Deploy ثم Run workflow.
+
+`DATABASE_URL` يضيفه Neon تلقائيًا. لتحديث التطبيق أعد تشغيل Deploy.
+
 ## النشر على Render (خطة مجانية)
 
 الخطة المجانية ليس فيها disk دائم، فالبيانات تُحفظ في قاعدة PostgreSQL خارجية مجانية (مثل Neon).
