@@ -65,6 +65,7 @@ async function refresh() {
   await run(async () => {
     channels = await api('/channels');
     if (activeTab === 'inbox') await loadInbox();
+    if (activeTab === 'publish') await loadPublish();
     if (activeTab === 'tasks') await loadTasks();
     if (activeTab === 'channels') renderChannels();
     if (activeTab === 'rules') await loadRules();
@@ -136,6 +137,71 @@ function renderDetail(msgs) {
     notify('أُضيفت المهمة');
   }));
 }
+
+// ---------- النشر ----------
+const POST_STATUS = { scheduled: ['مجدول', 'ok'], draft: ['مسودة', ''], error: ['فشل النشر', 'bad'] };
+
+async function loadPublish() {
+  const { enabled } = await api('/publish/status');
+  $('#publish-off').hidden = enabled;
+  $('#publish-on').hidden = !enabled;
+  if (!enabled) return;
+  const select = $('#publish-form').channelId;
+  const chosen = select.value;
+  const list = await api('/publish/channels');
+  select.innerHTML = list.map((c) => `<option value="${esc(c.id)}">${esc(PLATFORM[c.service])} · ${esc(c.name)}</option>`).join('');
+  if (list.some((c) => c.id === chosen)) select.value = chosen;
+  await loadPosts();
+}
+
+async function loadPosts() {
+  const posts = await api('/publish/posts');
+  $('#publish-list').innerHTML = posts.length ? posts.map((p) => {
+    const [label, cls] = POST_STATUS[p.status] || [p.status, ''];
+    return `
+    <li data-id="${esc(p.id)}">
+      <div class="item-main">
+        <div>${esc((p.text || 'بدون نص').slice(0, 200))}</div>
+        <div class="meta">${esc(PLATFORM[p.channel?.service] || p.channel?.service)} · <bdi>${esc(p.channel?.name)}</bdi> ${p.dueAt ? '· <bdi>' + fmtTime(p.dueAt) + '</bdi>' : ''}</div>
+      </div>
+      <span class="badge ${cls}">${esc(label)}</span>
+      <button class="danger" data-del>حذف</button>
+    </li>`;
+  }).join('') : '<li class="muted">لا توجد منشورات مجدولة.</li>';
+
+  $('#publish-list').querySelectorAll('button[data-del]').forEach((b) => b.addEventListener('click', () => run(async () => {
+    if (!confirm('حذف هذا المنشور نهائيًا؟')) return;
+    await api(`/publish/posts/${encodeURIComponent(b.closest('li').dataset.id)}`, { method: 'DELETE' });
+    await loadPosts();
+  })));
+}
+
+function syncPublishMode() {
+  const f = $('#publish-form');
+  const scheduled = f.mode.value === 'schedule';
+  $('#due-field').hidden = !scheduled;
+  f.dueAt.required = scheduled;
+  f.querySelector('button').textContent = { schedule: 'جدولة المنشور', queue: 'إضافة إلى الطابور', now: 'نشر الآن' }[f.mode.value];
+}
+$('#publish-form').mode.addEventListener('change', syncPublishMode);
+
+$('#publish-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const body = Object.fromEntries(new FormData(f));
+  // وقت المتصفح المحلي يتحول إلى UTC
+  body.dueAt = body.mode === 'schedule' ? new Date(body.dueAt).toISOString() : undefined;
+  if (body.mode === 'now' && !confirm('المنشور هينزل على الصفحة فورًا. متأكد؟')) return;
+  const button = f.querySelector('button');
+  button.disabled = true; // يمنع النشر مرتين بضغطة مزدوجة
+  run(async () => {
+    await api('/publish/posts', { method: 'POST', body });
+    f.text.value = '';
+    f.mediaUrl.value = '';
+    notify(body.mode === 'now' ? 'تم إرسال المنشور للنشر' : 'تمت جدولة المنشور');
+    await loadPosts();
+  }).finally(() => { button.disabled = false; });
+});
 
 // ---------- المهام ----------
 async function loadTasks() {

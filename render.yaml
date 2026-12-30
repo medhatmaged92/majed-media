@@ -22,3 +22,5 @@ services:
         sync: false
       - key: META_VERIFY_TOKEN
         sync: false
+      - key: BUFFER_API_KEY
+        sync: false

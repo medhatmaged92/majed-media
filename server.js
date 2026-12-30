@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Store } from './lib/store.js';
 import { DEFAULT_RULES, processIncoming } from './lib/bot.js';
+import { createBufferClient, InputError } from './lib/buffer.js';
 import { adapters, metaParser, PLATFORMS, verifyMetaSignature } from './lib/adapters.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -13,6 +14,7 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
 const META_APP_SECRET = process.env.META_APP_SECRET || '';
 const WHATSAPP_VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || '';
 const META_VERIFY_TOKEN = process.env.META_VERIFY_TOKEN || '';
+const BUFFER_API_KEY = process.env.BUFFER_API_KEY || '';
 const DB_FILE = process.env.DB_FILE || path.join(here, 'data', 'db.json');
 
 if (ADMIN_TOKEN.length < 16) {
@@ -22,6 +24,9 @@ if (ADMIN_TOKEN.length < 16) {
 
 const store = await new Store({ file: DB_FILE, databaseUrl: process.env.DATABASE_URL }).init();
 store.ensureRules(DEFAULT_RULES);
+const publisher = BUFFER_API_KEY
+  ? createBufferClient({ apiKey: BUFFER_API_KEY, apiUrl: process.env.BUFFER_API_URL || undefined })
+  : null;
 
 const safeEqual = (a, b) => {
   const x = Buffer.from(String(a));
@@ -215,6 +220,26 @@ api.delete('/rules/:id', (req, res) => {
   if (!store.remove('rules', req.params.id)) return res.status(404).json({ error: 'غير موجودة' });
   res.json({ ok: true });
 });
+
+// ---------- النشر عبر Buffer ----------
+const publish = (fn) => async (req, res) => {
+  if (!publisher) return res.status(503).json({ error: 'أضف BUFFER_API_KEY في إعدادات الخادم لتفعيل النشر' });
+  try {
+    await fn(req, res);
+  } catch (err) {
+    if (!(err instanceof InputError)) log('buffer:', err.message);
+    res.status(err instanceof InputError ? 400 : 502).json({ error: err.message });
+  }
+};
+
+api.get('/publish/status', (_req, res) => res.json({ enabled: Boolean(publisher) }));
+api.get('/publish/channels', publish(async (_req, res) => res.json(await publisher.channels())));
+api.get('/publish/posts', publish(async (_req, res) => res.json(await publisher.posts())));
+api.post('/publish/posts', publish(async (req, res) => res.status(201).json(await publisher.create(req.body))));
+api.delete('/publish/posts/:id', publish(async (req, res) => {
+  await publisher.remove(req.params.id);
+  res.json({ ok: true });
+}));
 
 app.use('/api', api);
 

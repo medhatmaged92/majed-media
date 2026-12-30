@@ -17,6 +17,7 @@
     </strong>
     <nav>
       <button data-tab="inbox" class="active">الوارد</button>
+      <button data-tab="publish">النشر</button>
       <button data-tab="tasks">المهام</button>
       <button data-tab="channels">القنوات</button>
       <button data-tab="rules">قواعد البوت</button>
@@ -30,6 +31,42 @@
       <div class="split">
         <ul id="msg-list" class="list"></ul>
         <div id="msg-detail" class="card detail"><p class="muted">اختر رسالة لعرضها والرد عليها.</p></div>
+      </div>
+    </section>
+
+    <section id="tab-publish" class="tab">
+      <p id="publish-off" class="card" hidden>النشر غير مفعّل. أضف <code dir="ltr">BUFFER_API_KEY</code> في إعدادات الخادم ثم أعد تشغيله.</p>
+      <div id="publish-on" hidden>
+        <form id="publish-form" class="card form">
+          <h2>منشور جديد</h2>
+          <label>القناة <select name="channelId" required></select></label>
+          <label>النوع
+            <select name="type">
+              <option value="post">منشور</option>
+              <option value="reel">ريلز</option>
+              <option value="story">استوري</option>
+            </select>
+          </label>
+          <label>النص <textarea name="text" rows="5" maxlength="5000"></textarea></label>
+          <label>رابط الصورة أو الفيديو <input name="mediaUrl" type="url" dir="ltr" placeholder="https://"></label>
+          <label>نوع الملف
+            <select name="mediaKind">
+              <option value="image">صورة</option>
+              <option value="video">فيديو</option>
+            </select>
+          </label>
+          <label>موعد النشر
+            <select name="mode">
+              <option value="schedule">في وقت محدد</option>
+              <option value="queue">الموعد المتاح التالي في Buffer</option>
+              <option value="now">الآن</option>
+            </select>
+          </label>
+          <label id="due-field">اليوم والساعة <input name="dueAt" type="datetime-local" required></label>
+          <p class="muted small">إنستغرام وتيك توك يحتاجان صورة أو فيديو برابط عام.</p>
+          <button>جدولة المنشور</button>
+        </form>
+        <ul id="publish-list" class="list"></ul>
       </div>
     </section>
 
