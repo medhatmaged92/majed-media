@@ -154,3 +154,5 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); outl
   .detail { position: static; }
 }
 [hidden] { display: none !important; }
+
+progress { width: 100%; accent-color: var(--gold); }

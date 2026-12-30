@@ -142,10 +142,11 @@ function renderDetail(msgs) {
 const POST_STATUS = { scheduled: ['مجدول', 'ok'], draft: ['مسودة', ''], error: ['فشل النشر', 'bad'] };
 
 async function loadPublish() {
-  const { enabled } = await api('/publish/status');
+  const { enabled, uploads } = await api('/publish/status');
   $('#publish-off').hidden = enabled;
   $('#publish-on').hidden = !enabled;
   if (!enabled) return;
+  $('#file-field').hidden = !uploads;
   const select = $('#publish-form').channelId;
   const chosen = select.value;
   const list = await api('/publish/channels');
@@ -185,22 +186,65 @@ function syncPublishMode() {
 }
 $('#publish-form').mode.addEventListener('change', syncPublishMode);
 
+// اختيار ملف من الجهاز يغني عن الرابط ونوع الملف
+function syncPublishFile() {
+  const picked = $('#publish-form').file.files.length > 0;
+  $('#url-field').hidden = picked;
+  $('#kind-field').hidden = picked;
+}
+$('#publish-form').file.addEventListener('change', syncPublishFile);
+
+const uploaded = new WeakMap(); // لو فشل النشر بعد الرفع، لا نرفع نفس الملف مرة ثانية
+async function uploadFile(file) {
+  if (uploaded.has(file)) return uploaded.get(file);
+  const { uploadUrl, url } = await api('/publish/uploads', { method: 'POST', body: { type: file.type, size: file.size } });
+  const bar = $('#upload-progress');
+  bar.value = 0;
+  bar.hidden = false;
+  try {
+    await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', uploadUrl);
+      xhr.setRequestHeader('content-type', file.type);
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) bar.value = (e.loaded / e.total) * 100; };
+      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`تعذر رفع الملف (${xhr.status})`)));
+      xhr.onerror = () => reject(new Error('انقطع الاتصال أثناء رفع الملف. حاول مرة أخرى'));
+      xhr.send(file);
+    });
+  } finally {
+    bar.hidden = true;
+  }
+  uploaded.set(file, url);
+  return url;
+}
+
 $('#publish-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target;
+  const file = f.file.files[0];
   const body = Object.fromEntries(new FormData(f));
+  delete body.file;
   // وقت المتصفح المحلي يتحول إلى UTC
   body.dueAt = body.mode === 'schedule' ? new Date(body.dueAt).toISOString() : undefined;
   if (body.mode === 'now' && !confirm('المنشور هينزل على الصفحة فورًا. متأكد؟')) return;
   const button = f.querySelector('button');
   button.disabled = true; // يمنع النشر مرتين بضغطة مزدوجة
+  const label = button.textContent;
   run(async () => {
+    if (file) {
+      button.textContent = 'جاري رفع الملف...';
+      body.mediaUrl = await uploadFile(file);
+      body.mediaKind = file.type.startsWith('video/') ? 'video' : 'image';
+      button.textContent = label;
+    }
     await api('/publish/posts', { method: 'POST', body });
     f.text.value = '';
     f.mediaUrl.value = '';
+    f.file.value = '';
+    syncPublishFile();
     notify(body.mode === 'now' ? 'تم إرسال المنشور للنشر' : 'تمت جدولة المنشور');
     await loadPosts();
-  }).finally(() => { button.disabled = false; });
+  }).finally(() => { button.disabled = false; button.textContent = label; });
 });
 
 // ---------- المهام ----------
