@@ -413,7 +413,7 @@ async function loadAnalytics() {
     if (p.error) {
       const e = document.createElement('p');
       e.className = 'muted';
-      e.textContent = 'مش متوصلة أو فيها مشكلة: تأكد من ربطها في Windsor.';
+      e.textContent = 'مش متوصلة أو فيها مشكلة: تأكد من ربطها في Windsor.' + (p.error ? ' السبب: ' + p.error : '');
       card.append(e);
       platforms.append(card);
       continue;
