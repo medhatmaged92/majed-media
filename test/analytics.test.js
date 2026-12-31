@@ -55,3 +55,22 @@ test('إعلانات فيسبوك بتتجمع على التاريخ', async () 
   assert.equal(r.platforms.facebook.totals.views, 150);
   assert.equal(r.platforms.facebook.daily[0].clicks, 4);
 });
+
+test('أعلى المحتوى مرتب حسب المشاهدات من إنستجرام وتيك توك', async () => {
+  const a = createAnalytics({ WINDSOR_API_KEY: 'k' }, async (url) => {
+    const u = String(url);
+    const data = u.includes('/instagram')
+      ? [{ media_id: '1', media_type: 'REEL', media_caption: 'ريل', media_permalink: 'https://ig/1', media_views: 640, media_total_like_count: 30, timestamp: '2026-12-18T10:00:00Z' },
+         { media_id: '2', media_type: 'IMAGE', media_caption: 'بوست', media_permalink: 'https://ig/2', media_views: 310, media_total_like_count: 12, timestamp: '2026-12-14T10:00:00Z' }]
+      : [{ video_id: 'v', video_caption: 'تيك', video_views_count: 100, video_likes: 5, video_share_url: 'https://tt/v', date: '2026-12-19' }];
+    return { ok: true, json: async () => ({ data }) };
+  });
+  const r = await a.topPosts('views', 30, new Date('2026-12-30T10:00:00Z'));
+  assert.equal(r.items[0].id, '1');
+  assert.equal(r.items[0].value, 640);
+  assert.equal(r.items.length, 3);
+  assert.equal(r.items[2].platform, 'tiktok_organic');
+  const l = await a.topPosts('likes', 30, new Date('2026-12-30T10:00:00Z'));
+  assert.equal(l.metric, 'likes');
+  assert.equal(l.items[0].value, 30);
+});

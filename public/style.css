@@ -230,3 +230,9 @@ table.daily th, table.daily td { padding: 6px 8px; border-bottom: 1px solid var(
 .badge.ok { color: var(--success); }
 .badge.bad { color: var(--danger); }
 .btn-link { color: var(--brand); font-weight: 600; text-decoration: underline; }
+
+.stat.clickable { cursor: pointer; }
+.stat.clickable:hover { border-color: var(--gold); }
+.drill .kind { font: 600 12px var(--font-body); color: var(--gold); }
+.drill-num { margin-inline-start: auto; font: 700 20px var(--font-display); color: var(--brand); }
+#analytics-drill h3 { margin-top: 0; }

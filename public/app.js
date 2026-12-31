@@ -420,7 +420,15 @@ async function loadAnalytics() {
     const ul = document.createElement('ul');
     ul.className = 'stats';
     for (const [key, label] of Object.entries(LABELS)) {
-      if (p.totals[key] !== undefined && (p.totals[key] || key === 'reach')) ul.append(statCard(label, p.totals[key]));
+      if (p.totals[key] !== undefined && (p.totals[key] || key === 'reach')) {
+        const card = statCard(label, p.totals[key]);
+        if (key === 'views' || key === 'likes') {
+          card.classList.add('clickable');
+          card.title = 'اضغط لعرض المحتوى اللي جاب الرقم ده';
+          card.addEventListener('click', () => showDrill(key, label));
+        }
+        ul.append(card);
+      }
     }
     card.append(ul);
     if (!p.daily.length) {
@@ -558,5 +566,54 @@ async function loadConnections() {
       li.append(a);
     }
     list.append(li);
+  }
+}
+
+// ---------- قايمة المحتوى اللي جاب الرقم ----------
+async function showDrill(metric, label) {
+  const days = document.getElementById('analytics-days').value;
+  const box = document.getElementById('analytics-drill');
+  box.hidden = false;
+  box.replaceChildren();
+  const h = document.createElement('h3');
+  h.textContent = `${label} (آخر ${days} يوم)`;
+  box.append(h);
+  const data = await api(`/analytics/posts?metric=${encodeURIComponent(metric)}&days=${encodeURIComponent(days)}`);
+  if (!data.enabled) { box.append(Object.assign(document.createElement('p'), { className: 'muted', textContent: 'التحليل مش مفعّل.' })); return; }
+  if (!data.items.length) {
+    box.append(Object.assign(document.createElement('p'), { className: 'muted', textContent: 'مفيش محتوى في الفترة دي. جرّب 30 يوم، أو اتأكد إن المنصة متوصلة.' }));
+    return;
+  }
+  const ul = document.createElement('ul');
+  ul.className = 'list drill';
+  for (const it of data.items) {
+    const li = document.createElement('li');
+    const main = document.createElement('div');
+    main.className = 'item-main';
+    const kind = document.createElement('div');
+    kind.className = 'kind';
+    kind.textContent = `${it.label} · ${(it.type || '').toString()} · ${it.date || ''}`;
+    const title = document.createElement('div');
+    title.className = 'item-title';
+    title.textContent = it.caption ? it.caption.slice(0, 80) : '(بدون كابشن)';
+    main.append(kind, title);
+    if (it.url) {
+      const a = document.createElement('a');
+      a.href = it.url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.className = 'btn-link';
+      a.textContent = 'افتح المنشور';
+      main.append(a);
+    }
+    const num = document.createElement('strong');
+    num.className = 'drill-num';
+    num.textContent = Number(it.value).toLocaleString('ar-EG');
+    li.append(main, num);
+    ul.append(li);
+  }
+  box.append(ul);
+  if (Object.keys(data.errors || {}).length) {
+    box.append(Object.assign(document.createElement('p'), { className: 'muted', textContent: 'بعض المنصات مش متوصلة وما ظهرتش.' }));
   }
 }
