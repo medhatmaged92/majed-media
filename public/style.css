@@ -225,3 +225,8 @@ table.daily th, table.daily td { padding: 6px 8px; border-bottom: 1px solid var(
 .home-grid h3 { margin: 0 0 var(--space-2); }
 .home-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-6); }
 .home-actions button.ghost { background: transparent; color: var(--brand); }
+
+/* حالة المنصات */
+.badge.ok { color: var(--success); }
+.badge.bad { color: var(--danger); }
+.btn-link { color: var(--brand); font-weight: 600; text-decoration: underline; }

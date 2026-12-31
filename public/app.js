@@ -69,7 +69,7 @@ async function refresh() {
     if (activeTab === 'publish') await loadPublish();
     if (activeTab === 'tasks') await loadTasks();
     if (activeTab === 'analytics') await loadAnalytics();
-    if (activeTab === 'channels') renderChannels();
+    if (activeTab === 'channels') { renderChannels(); await loadConnections(); }
     if (activeTab === 'rules') await loadRules();
   });
 }
@@ -512,3 +512,51 @@ async function loadHome() {
 }
 
 document.querySelectorAll('[data-go]').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.go)));
+
+// ---------- حالة المنصات (صفحة الربط) ----------
+const WINDSOR_SOURCE = { facebook_organic: 'facebook_organic', instagram: 'instagram', tiktok: 'tiktok_organic' };
+
+function connBadge(label, state) {
+  const span = document.createElement('span');
+  const map = { ok: ['متصل', 'ok'], error: ['مفصول', 'bad'], empty: ['متصل، بدون بيانات', ''], off: ['مش متاح', ''], none: ['مش مربوط', ''] };
+  const [text, cls] = map[state] || [state, ''];
+  span.className = 'badge ' + cls;
+  span.textContent = label + ': ' + text;
+  return span;
+}
+
+async function loadConnections() {
+  const data = await api('/connections');
+  const list = $('#conn-list');
+  list.replaceChildren();
+  const rows = [
+    { key: 'telegram', name: 'تليجرام', msg: data.messaging.some((c) => c.platform === 'telegram' && c.status === 'connected') ? 'ok' : 'none', pub: 'none', an: 'none', fix: null },
+    { key: 'facebook', name: 'فيسبوك (For Parties)', msg: 'none', pub: data.publishing.some((c) => c.platform === 'facebook') ? 'ok' : (data.publishingError ? 'off' : 'none'), an: data.analytics.facebook_organic || (data.analyticsEnabled ? 'none' : 'off'), fix: 'facebook_organic' },
+    { key: 'instagram', name: 'إنستجرام', msg: 'none', pub: data.publishing.some((c) => c.platform === 'instagram') ? 'ok' : (data.publishingError ? 'off' : 'none'), an: data.analytics.instagram || (data.analyticsEnabled ? 'none' : 'off'), fix: 'instagram' },
+    { key: 'tiktok', name: 'تيك توك', msg: 'none', pub: data.publishing.some((c) => c.platform === 'tiktok') ? 'ok' : (data.publishingError ? 'off' : 'none'), an: data.analytics.tiktok_organic || (data.analyticsEnabled ? 'none' : 'off'), fix: 'tiktok_organic' },
+    { key: 'whatsapp', name: 'واتساب', msg: data.messaging.some((c) => c.platform === 'whatsapp') ? 'ok' : 'none', pub: 'none', an: 'none', fix: null },
+  ];
+  for (const r of rows) {
+    const li = document.createElement('li');
+    const main = document.createElement('div');
+    main.className = 'item-main';
+    const t = document.createElement('div');
+    t.className = 'item-title';
+    t.textContent = r.name;
+    const badges = document.createElement('div');
+    badges.className = 'meta';
+    badges.append(connBadge('الرسايل', r.msg), document.createTextNode(' '), connBadge('النشر', r.pub), document.createTextNode(' '), connBadge('التحليل', r.an));
+    main.append(t, badges);
+    li.append(main);
+    if (r.fix && (r.an === 'error' || r.an === 'off')) {
+      const a = document.createElement('a');
+      a.className = 'btn-link';
+      a.href = `https://onboard.windsor.ai?datasource=${encodeURIComponent(WINDSOR_SOURCE[r.fix] || r.fix)}`;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = 'أعيد الربط';
+      li.append(a);
+    }
+    list.append(li);
+  }
+}
