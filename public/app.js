@@ -76,6 +76,7 @@ async function refresh() {
 
 // ---------- الوارد ----------
 async function loadInbox() {
+  loadInstagramInbox();
   const msgs = (await api('/messages')).filter((m) => m.direction === 'in');
   const chName = Object.fromEntries(channels.map((c) => [c.id, c.name]));
   $('#msg-list').innerHTML = msgs.length ? msgs.map((m) => `
@@ -615,5 +616,61 @@ async function showDrill(metric, label) {
   box.append(ul);
   if (Object.keys(data.errors || {}).length) {
     box.append(Object.assign(document.createElement('p'), { className: 'muted', textContent: 'بعض المنصات مش متوصلة وما ظهرتش.' }));
+  }
+}
+
+// ---------- رسايل إنستجرام من Windsor ----------
+async function loadInstagramInbox() {
+  const list = document.getElementById('ig-list');
+  const note = document.getElementById('ig-note');
+  list.replaceChildren();
+  let data;
+  try {
+    data = await api('/instagram/inbox?days=7');
+  } catch (err) {
+    note.textContent = 'تعذر جلب رسايل إنستجرام. تأكد من الربط في Windsor.';
+    return;
+  }
+  if (!data.enabled) { note.textContent = 'ربط Windsor مش مفعّل، فمش هنقدر نعرض رسايل إنستجرام.'; return; }
+  const waiting = data.conversations.filter((c) => c.needsReply).length;
+  note.textContent = `آخر 7 أيام: ${data.conversations.length} محادثة${waiting ? '، ' + waiting + ' محتاجة ردك' : ''}. الرد لسه من إنستجرام مباشرة.`;
+  if (!data.conversations.length) {
+    list.append(Object.assign(document.createElement('li'), { className: 'muted', textContent: 'مفيش رسايل في الفترة دي.' }));
+    return;
+  }
+  for (const c of data.conversations) {
+    const li = document.createElement('li');
+    const main = document.createElement('div');
+    main.className = 'item-main';
+    const title = document.createElement('div');
+    title.className = 'item-title';
+    title.textContent = '@' + (c.name || 'مستخدم');
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = (c.lastFromUs ? 'آخر رد: أنت' : 'آخر رسالة منه') + ' · ' + fmtTime(c.lastTs);
+    const text = document.createElement('div');
+    text.textContent = (c.lastText || '(بدون نص)').slice(0, 120);
+    main.append(title, meta, text);
+    if (c.messages.length) {
+      const details = document.createElement('details');
+      const sum = document.createElement('summary');
+      sum.textContent = 'عرض المحادثة';
+      details.append(sum);
+      for (const m of c.messages) {
+        const row = document.createElement('div');
+        row.className = 'meta';
+        row.textContent = (m.fromUs ? 'أنت: ' : '@' + m.sender + ': ') + (m.text || '(بدون نص)');
+        details.append(row);
+      }
+      main.append(details);
+    }
+    li.append(main);
+    if (c.needsReply) {
+      const badge = document.createElement('span');
+      badge.className = 'badge bad';
+      badge.textContent = 'تحتاج ردك';
+      li.append(badge);
+    }
+    list.append(li);
   }
 }
