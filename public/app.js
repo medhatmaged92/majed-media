@@ -11,7 +11,7 @@ const CHANNEL_STATUS = {
 let token = localStorage.getItem('adminToken') || '';
 let channels = [];
 let selectedMessageId = null;
-let activeTab = 'inbox';
+let activeTab = 'home';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtTime = (iso) => (iso ? new Date(iso).toLocaleString('ar', { dateStyle: 'short', timeStyle: 'short' }) : '');
@@ -64,6 +64,7 @@ function showTab(name) {
 async function refresh() {
   await run(async () => {
     channels = await api('/channels');
+    if (activeTab === 'home') await loadHome();
     if (activeTab === 'inbox') await loadInbox();
     if (activeTab === 'publish') await loadPublish();
     if (activeTab === 'tasks') await loadTasks();
@@ -362,7 +363,7 @@ setInterval(() => {
   if (document.hidden) return; // لا نشغّل قاعدة البيانات والصفحة في الخلفية
   const typing = document.activeElement?.tagName === 'TEXTAREA' && document.activeElement.value.trim();
   if (typing) return;
-  if (activeTab === 'inbox' || activeTab === 'tasks') refresh();
+  if (activeTab === 'home' || activeTab === 'inbox' || activeTab === 'tasks') refresh();
 }, 5000);
 refresh();
 
@@ -443,3 +444,71 @@ async function loadAnalytics() {
   }
 }
 document.getElementById('analytics-days').addEventListener('change', () => refresh());
+
+// ---------- الرئيسية ----------
+function homeStat(label, value, hint) {
+  const div = document.createElement('div');
+  div.className = 'card stat';
+  const strong = document.createElement('strong');
+  strong.textContent = Number(value).toLocaleString('ar-EG');
+  const span = document.createElement('span');
+  span.textContent = label + (hint ? ' · ' + hint : '');
+  div.append(strong, span);
+  return div;
+}
+
+function homeItem(title, meta) {
+  const li = document.createElement('li');
+  const main = document.createElement('div');
+  main.className = 'item-main';
+  const t = document.createElement('div');
+  t.className = 'item-title';
+  t.textContent = title;
+  const m = document.createElement('div');
+  m.className = 'meta';
+  m.textContent = meta;
+  main.append(t, m);
+  li.append(main);
+  return li;
+}
+
+async function loadHome() {
+  const [messages, tasks, posts, analytics] = await Promise.all([
+    api('/messages'),
+    api('/tasks'),
+    api('/publish/posts').catch(() => []),
+    api('/analytics?days=7').catch(() => ({ enabled: false })),
+  ]);
+
+  // رسالة "محتاجة ردك" = آخر رسالة في المحادثة وارد، ومفيش رد بعدها
+  const lastByChat = new Map();
+  for (const m of [...messages].sort((a, b) => (a.ts < b.ts ? -1 : 1))) {
+    lastByChat.set(m.channelId + '|' + (m.externalChatId || m.sender), m);
+  }
+  const needs = [...lastByChat.values()].filter((m) => m.direction === 'in').reverse();
+  const openTasks = tasks.filter((t) => t.status !== 'done');
+  const scheduled = (Array.isArray(posts) ? posts : []).filter((p) => p.status === 'scheduled');
+  const chName = Object.fromEntries(channels.map((c) => [c.id, c.name]));
+
+  const stats = $('#home-stats');
+  stats.replaceChildren(
+    homeStat('رسالة محتاجة رد', needs.length),
+    homeStat('مهمة مفتوحة', openTasks.length),
+    homeStat('بوست مجدول', scheduled.length),
+    homeStat('وصول آخر 7 أيام', analytics.enabled ? analytics.totals.reach : 0, analytics.enabled ? '' : 'التحليل مش مفعّل'),
+  );
+
+  $('#home-needs').replaceChildren(...(needs.length
+    ? needs.slice(0, 5).map((m) => homeItem(m.sender || 'عميل', `${PLATFORM[m.platform] || m.platform} · ${chName[m.channelId] || ''} · ${fmtTime(m.ts)}`))
+    : [homeItem('مفيش رسايل مستنية ردك', '')]));
+
+  $('#home-tasks').replaceChildren(...(openTasks.length
+    ? openTasks.slice(0, 5).map((t) => homeItem(t.title, TASK_STATUS[t.status] || ''))
+    : [homeItem('مفيش مهام مفتوحة', '')]));
+
+  $('#home-posts').replaceChildren(...(scheduled.length
+    ? scheduled.slice(0, 5).map((p) => homeItem(p.text ? p.text.slice(0, 60) : '(بدون نص)', fmtTime(p.dueAt || p.createdAt)))
+    : [homeItem('مفيش بوستات مجدولة', '')]));
+}
+
+document.querySelectorAll('[data-go]').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.go)));

@@ -16,7 +16,8 @@
       منصة إدارة التواصل
     </strong>
     <nav>
-      <button data-tab="inbox" class="active">الوارد</button>
+      <button data-tab="home" class="active">الرئيسية</button>
+      <button data-tab="inbox">الوارد</button>
       <button data-tab="publish">النشر</button>
       <button data-tab="analytics">التحليل</button>
       <button data-tab="tasks">المهام</button>
@@ -28,7 +29,30 @@
   <main>
     <p id="notice" class="notice" hidden></p>
 
-    <section id="tab-inbox" class="tab active">
+    <section id="tab-home" class="tab active">
+      <div id="home-stats" class="stats"></div>
+      <div class="home-grid">
+        <section class="card">
+          <h3>محتاج ردك</h3>
+          <ul id="home-needs" class="list"></ul>
+        </section>
+        <section class="card">
+          <h3>المهام المفتوحة</h3>
+          <ul id="home-tasks" class="list"></ul>
+        </section>
+        <section class="card">
+          <h3>البوستات الجاية</h3>
+          <ul id="home-posts" class="list"></ul>
+        </section>
+      </div>
+      <div class="home-actions">
+        <button data-go="publish">بوست جديد</button>
+        <button data-go="inbox" class="ghost">الوارد</button>
+        <button data-go="analytics" class="ghost">التحليل</button>
+        <button data-go="tasks" class="ghost">مهمة جديدة</button>
+      </div>
+    </section>
+    <section id="tab-inbox" class="tab">
       <div class="split">
         <ul id="msg-list" class="list"></ul>
         <div id="msg-detail" class="card detail"><p class="muted">اختر رسالة لعرضها والرد عليها.</p></div>
