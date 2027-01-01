@@ -25,9 +25,20 @@ function notify(text, isError = false) {
   notify.timer = setTimeout(() => { el.hidden = true; }, 5000);
 }
 
+const TOKEN_OK = /^[\x21-\x7e]+$/;
+
 async function api(path, opts = {}) {
+  // الرمز لازم يكون حروف إنجليزي وأرقام. الرمز القديم اللي فيه حروف عربي بيتمسح علشان ما يفضلش عالق.
+  if (token && !TOKEN_OK.test(token)) {
+    token = '';
+    localStorage.removeItem('adminToken');
+  }
   if (!token) {
-    token = prompt('أدخل رمز المشرف (ADMIN_TOKEN):') || '';
+    token = (prompt('أدخل رمز المشرف (ADMIN_TOKEN) بالكيبورد الإنجليزي:') || '').trim();
+    if (token && !TOKEN_OK.test(token)) {
+      token = '';
+      throw new Error('الرمز فيه حروف عربي. غيّر الكيبورد للإنجليزي واكتبه تاني.');
+    }
     if (token) localStorage.setItem('adminToken', token);
   }
   const res = await fetch((window.API_BASE || '') + '/api' + path, {
